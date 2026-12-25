@@ -44,14 +44,15 @@ namespace Abyss
         {
             string P(string a, string b) => Loc.P(a, b);
             shell = LabShell.Create(6, "Abyss Shepherd", P("Комплексная оптимизация 3D-игры с крупным косяком", "Full optimization of a 3D game with a large shoal"), new Color(0.2f, 0.95f, 0.78f),
-                P("Повысить производительность трёхмерной игры, в которой тысячи рыб одновременно нагружают процессор, видеокарту и память. Каждый из 14 методов оптимизации можно включить, настроить и измерить прямо в игре.",
-                  "Improve the performance of a 3D game where thousands of fish load the CPU, GPU and memory at once. Each of the 14 optimization methods can be switched on, tuned and measured right in the game."),
+                P("Повысить производительность трёхмерной игры, в которой тысячи рыб одновременно нагружают процессор, видеокарту и память. Каждый из 17 методов оптимизации можно включить, настроить и измерить прямо в игре.",
+                  "Improve the performance of a 3D game where thousands of fish load the CPU, GPU and memory at once. Each of the 17 optimization methods can be switched on, tuned and measured right in the game."),
                 P("WASD: движение ската, Пробел / C: вверх и вниз, Shift: ускорение, правая кнопка мыши: поворот камеры, колесо: расстояние\nE: зов (собирает косяк), F: вспышка (отпугивает акул), G: автопилот\nTab: сравнить с исходным состоянием, P: снять замер, R: начать заново",
                   "WASD: move the manta, Space / C: up and down, Shift: boost, right mouse button: rotate the camera, wheel: zoom\nE: call (gathers the shoal), F: flash (scares sharks), G: autopilot\nTab: compare with the initial state, P: take a measurement, R: restart"),
                 new LabTask(P("Изучить исходное состояние", "Study the initial state"), P("нажмите «Всё выкл» и снимите замер клавишей P", "press \"All off\" and take a measurement with P")),
                 new LabTask(P("Ускорить расчёт косяка", "Speed up the shoal"), P("вкладка «Косяк»: включите методы 1 и 2, подберите размер ячейки и число потоков", "\"Shoal\" tab: turn on methods 1 and 2, tune cell size and thread count")),
                 new LabTask(P("Разгрузить видеокарту", "Relieve the GPU"), P("вкладка «Рендер»: включите методы 5, 6 и 7", "\"Render\" tab: turn on methods 5, 6 and 7")),
                 new LabTask(P("Убрать лишние выделения памяти", "Remove needless allocations"), P("вкладка «Память»: включите методы 11 и 12", "\"Memory\" tab: turn on methods 11 and 12")),
+                new LabTask(P("Ускорить запуск", "Speed up the start"), P("вкладка «Загрузка»: A/B-тест метода 17 перезапускает сцену двумя способами", "\"Loading\" tab: the A/B test of method 17 reloads the scene both ways")),
                 new LabTask(P("Провести A/B-тест метода", "Run an A/B test of a method"), P("кнопка «A/B тест» на карточке любого метода", "the \"A/B test\" button on any method card")),
                 new LabTask(P("Пройти испытание", "Pass a challenge"), P("кнопка «Испытания»: достигните цели ограниченным набором методов", "the \"Challenges\" button: reach the goal with a limited set of methods")),
                 new LabTask(P("Привести косяк к источнику", "Lead the shoal to a spring"), P("удерживайте рыб в круге света, пока источник не расцветёт", "keep the fish inside the light circle until the spring blooms")),
@@ -137,6 +138,8 @@ namespace Abyss
             ApplyCull();
         }
 
+        /// <summary>Размер цветного буфера: отсчёты MSAA и итоговое изображение.</summary>
+        public float BufferMB { get { int b = Cam.allowHDR ? 8 : 4, s = Mathf.Max(1, QualitySettings.antiAliasing); return Screen.width * Screen.height * (float)b * (s > 1 ? s + 1 : 1) / 1048576f; } }
         void ApplyBuffer() { Cam.allowHDR = !M.Buffer.On; QualitySettings.antiAliasing = M.Buffer.On ? new[] { 0, 2, 4 }[M.Buffer.Ps[0].I] : 2; }
 
         void ApplyCull()
@@ -249,7 +252,7 @@ namespace Abyss
             SpringProgress += share > 0.25f ? share * dt * 14 : -dt * 2; SpringProgress = Mathf.Clamp(SpringProgress, 0, 100);
             if (SpringProgress >= 100)
             {
-                Bloomed++; Score += 500 + Shoal.Inside; SpringProgress = 0; shell.Complete(6); Sfx.Play("success"); Pulse(new Color(0.4f, 1f, 0.6f, 1f), 70); Bubbles.Burst(new Vector3(SpringPos[SpringIndex].x, 6, SpringPos[SpringIndex].y), 60);
+                Bloomed++; Score += 500 + Shoal.Inside; SpringProgress = 0; shell.Complete(7); Sfx.Play("success"); Pulse(new Color(0.4f, 1f, 0.6f, 1f), 70); Bubbles.Burst(new Vector3(SpringPos[SpringIndex].x, 6, SpringPos[SpringIndex].y), 60);
                 shell.Toast(Loc.S($"Источник расцвёл! Рыб в круге: {Shoal.Inside}", $"The spring bloomed! Fish inside: {Shoal.Inside}"), Theme.Good, 3);
                 SpringIndex = (SpringIndex + 1) % SpringPos.Length; if (SpringIndex == 0) { Round++; Load.Sharks.Val = Mathf.Min(12, Load.Sharks.Val + 1); Sharks.SetCount(Load.Sharks.I); shell.Toast(Loc.S($"Круг {Round}: акул стало больше", $"Round {Round}: more sharks"), Theme.Warn, 4); }
             }
@@ -297,7 +300,7 @@ namespace Abyss
             if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2]; bool mem = m == M.Tex || m == M.Buffer; var mb = new float[2];
             for (int k = 0; k < 2; k++)
             {
-                m.Set(k == 1); yield return new WaitForSecondsRealtime(0.6f); PerfStats.I.BeginSample("ab"); Cost.BeginSample(); yield return new WaitForSecondsRealtime(1.3f); r[k] = PerfStats.I.EndSample(); c[k] = Cost.EndSample()[(int)m.Sys]; mb[k] = Boot.PrivateMB();
+                m.Set(k == 1); yield return new WaitForSecondsRealtime(0.6f); PerfStats.I.BeginSample("ab"); Cost.BeginSample(); yield return new WaitForSecondsRealtime(1.3f); r[k] = PerfStats.I.EndSample(); c[k] = Cost.EndSample()[(int)m.Sys]; mb[k] = m == M.Tex ? Surfaces.TextureMB : BufferMB;
             }
             m.Set(was); Busy = false; float g = (r[0].avgMs - r[1].avgMs) / Mathf.Max(0.01f, r[0].avgMs) * 100;
             string col = Theme.Hex(g > 2 ? Theme.Good : g < -2 ? Theme.Bad : Theme.Warn);
@@ -305,9 +308,9 @@ namespace Abyss
             if (mem)
             {
                 float d = (1 - mb[1] / Mathf.Max(1, mb[0])) * 100; string mc = Theme.Hex(d > 2 ? Theme.Good : Theme.Warn);
-                m.LastAB = Loc.S($"память процесса: выкл {mb[0]:0} МБ → вкл {mb[1]:0} МБ  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>", $"process memory: off {mb[0]:0} MB → on {mb[1]:0} MB  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>");
+                m.LastAB = Loc.S($"занято: выкл {mb[0]:0} МБ → вкл {mb[1]:0} МБ  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>", $"in use: off {mb[0]:0} MB → on {mb[1]:0} MB  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>");
             }
-            Console.Refresh(); shell.Complete(4); Sfx.Play("success", 0.5f);
+            Console.Refresh(); shell.Complete(5); Sfx.Play("success", 0.5f);
         }
     }
 }

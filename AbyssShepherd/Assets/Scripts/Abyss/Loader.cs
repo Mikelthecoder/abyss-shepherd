@@ -38,8 +38,11 @@ namespace Abyss
             if (test == 1) { test = 2; M.Loading.On = true; Reload(); return; }
             test = 0; M.Loading.On = testWas; string col = Theme.Hex(sceneMs[1] < sceneMs[0] ? Theme.Good : Theme.Warn);
             M.Loading.LastAB = Loc.S($"загрузка: {sceneMs[0]:0} → <color=#{col}><b>{sceneMs[1]:0} мс</b></color>, самый долгий кадр: {longMs[0]:0} → <color=#{col}><b>{longMs[1]:0} мс</b></color>", $"loading: {sceneMs[0]:0} → <color=#{col}><b>{sceneMs[1]:0} ms</b></color>, longest frame: {longMs[0]:0} → <color=#{col}><b>{longMs[1]:0} ms</b></color>");
+            if (LabShell.AutoBench) { bool ok = sceneMs[1] < sceneMs[0] && g.Shoal.Count > 0; System.IO.File.AppendAllText(System.IO.Path.Combine(LabShell.OutDir, "uitest.txt"), (ok ? "OK   " : "FAIL ") + "A/B test of method 17: " + M.Loading.LastAB + "\n"); LabShell.I.StartCoroutine(Leave()); }
             g.Console.SelectTab(4); LabShell.I.Complete(4); Sfx.Play("success", 0.5f);
         }
+
+        static IEnumerator Leave() { yield return new WaitForSecondsRealtime(1); LabShell.I.Screenshot("14_loading_ab"); yield return new WaitForSecondsRealtime(0.5f); Application.Quit(); }
 
         /// <summary>A/B-тест: сцена загружается дважды, без метода и с ним.</summary>
         public static void Test() { if (test != 0) return; testWas = M.Loading.On; test = 1; M.Loading.On = false; Reload(); }

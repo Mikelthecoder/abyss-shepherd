@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace Abyss
 {
-    /// <summary>Пульт оптимизации: карточки 14 методов, параметры, A/B-тест, бюджет кадра, испытания.</summary>
+    /// <summary>Пульт оптимизации: карточки методов, параметры, A/B-тест, бюджет кадра, испытания.</summary>
     public class Console : MonoBehaviour
     {
         AbyssGame g; LabShell shell; RectTransform list; Segmented tabs; int tab;
@@ -27,7 +27,7 @@ namespace Abyss
             var left = UI.Panel(root, Theme.Panel.WithA(0.94f), 16, "Console"); left.RT().Stretch(new Vector2(0, 0), new Vector2(0, 1), new Vector2(16, 16), new Vector2(436, -16));
             var head = UI.Make("Head", left.transform); head.Stretch(new Vector2(0, 1), new Vector2(1, 1), new Vector2(14, -98), new Vector2(-14, -12)); UI.VStack(head, 0, 8);
             var hr = UI.Make("HR", head); hr.Size(28); UI.HStack(hr, 0, 8); UI.Label(hr, P("Методы оптимизации", "Optimization methods"), 20, Theme.Text, TextAnchor.MiddleLeft, FontStyle.Bold).Size(28, -1, 1); onCount = UI.Label(hr, "", 18, shell.Accent, TextAnchor.MiddleRight, FontStyle.Bold); onCount.Size(28, 80);
-            tabs = UI.Segment(head, M.Groups.Concat(new[] { P("Сцена", "Load") }).ToArray(), 0, i => { tab = i; Fill(); }, shell.Accent.WithA(0.6f), 38, 13);
+            tabs = UI.Segment(head, M.Groups.Concat(new[] { P("Сцена", "Load") }).ToArray(), 0, i => { tab = i; Fill(); }, shell.Accent.WithA(0.6f), 38, 13); foreach (var t in tabs.GetComponentsInChildren<Text>()) t.horizontalOverflow = HorizontalWrapMode.Overflow;
             var sr = UI.Scroll(left, out list); sr.RT().Fill(14, 154, 14, 106); var vs = UI.VStack(list, 0, 10); vs.padding = new RectOffset(0, 4, 0, 8);
             var foot = UI.Make("Foot", left.transform); foot.Stretch(Vector2.zero, new Vector2(1, 0), new Vector2(14, 12), new Vector2(-14, 146)); UI.VStack(foot, 0, 7);
             RectTransform Row() { var r = UI.Make("Row", foot); r.Size(38); UI.HStack(r, 0, 7).childForceExpandWidth = true; return r; }
@@ -41,7 +41,7 @@ namespace Abyss
             var row = UI.Make("Chips", strip.transform); row.Stretch(new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, -46), new Vector2(-10, -8)); UI.HStack(row, 0, 6).childForceExpandWidth = true;
             foreach (var m in M.All)
             {
-                var mm = m; var b = UI.Btn(row, m.Id.ToString(), () => { if (!g.Busy) { Touched = true; mm.Set(!mm.On); } }, Theme.PanelLight, 16, 38); b.Size(38, 30, 1); chips.Add(b); var h = b.gameObject.AddComponent<Hover>(); h.On = () => chipText.text = mm.Name; h.Off = () => chipText.text = ChipHint;
+                var mm = m; var b = UI.Btn(row, m.Id.ToString(), () => { if (!g.Busy) { Touched = true; mm.Set(!mm.On); } }, Theme.PanelLight, 15, 38); b.Size(38, 26, 1); b.GetComponent<ButtonFx>().label.horizontalOverflow = HorizontalWrapMode.Overflow; chips.Add(b); var h = b.gameObject.AddComponent<Hover>(); h.On = () => chipText.text = mm.Name; h.Off = () => chipText.text = ChipHint;
             }
             chipText = UI.Label(strip.transform, ChipHint, 14, Theme.TextDim, TextAnchor.MiddleCenter); chipText.RT().Stretch(Vector2.zero, new Vector2(1, 0), new Vector2(8, 5), new Vector2(-8, 29));
 
@@ -152,7 +152,7 @@ namespace Abyss
             else if (m == M.Flow) s += M.Flow.On ? Loc.S("; одна карта ", "; one map ") + g.Sharks.FlowMs.ToString("0.00") + Loc.S(" мс", " ms") : Loc.S("; узлов A* ", "; A* nodes ") + g.Sharks.PathNodes;
             else if (m == M.Tex) s = Surfaces.Format + ": " + Surfaces.TextureMB.ToString("0") + Loc.S(" МБ", " MB");
             else if (m == M.Loading) s = (Loader.LastStaged ? Loc.S("По шагам: ", "Staged: ") : Loc.S("В одном кадре: ", "In one frame: ")) + Loader.LastScene.ToString("0") + Loc.S(" мс, самый долгий кадр ", " ms, longest frame ") + Loader.LastLongest.ToString("0") + Loc.S(" мс", " ms");
-            else if (m == M.Buffer) s = (g.Cam.allowHDR ? "ARGBHalf" : "ARGB32") + ", MSAA " + Mathf.Max(1, QualitySettings.antiAliasing) + "×, " + Screen.width + "×" + Screen.height + "; GPU " + PerfStats.I.GpuMs.ToString("0.00") + Loc.S(" мс", " ms");
+            else if (m == M.Buffer) s = (g.Cam.allowHDR ? "ARGBHalf" : "ARGB32") + ", MSAA " + Mathf.Max(1, QualitySettings.antiAliasing) + "×, " + g.BufferMB.ToString("0") + Loc.S(" МБ", " MB") + "; GPU " + PerfStats.I.GpuMs.ToString("0.00") + Loc.S(" мс", " ms");
             else if (m == M.Governor) s = Loc.S("Качество: ", "Quality: ") + (g.Quality * 100).ToString("0") + "%";
             return s;
         }
@@ -207,7 +207,7 @@ namespace Abyss
         {
             new Challenge { Name = P("Спасти кадр", "Save the frame"), Goal = P("1500 рыб, не менее 60 FPS, не более 5 методов", "1500 fish, at least 60 FPS, at most 5 methods"), Fish = 1500, MaxMethods = 5, Ok = () => PerfStats.I.Fps >= 60 },
             new Challenge { Name = P("Чистая память", "Clean memory"), Goal = P("1500 рыб, в среднем меньше 2 КБ мусора за кадр, не более 6 методов", "1500 fish, under 2 KB of garbage per frame on average, at most 6 methods"), Fish = 1500, MaxMethods = 6, Ok = () => gcAvg < 2048 },
-            new Challenge { Name = P("Большая миграция", "Great migration"), Goal = P("12 000 рыб, не менее 60 FPS, методов сколько угодно", "12,000 fish, at least 60 FPS, any number of methods"), Fish = 12000, MaxMethods = 14, Ok = () => PerfStats.I.Fps >= 60 },
+            new Challenge { Name = P("Большая миграция", "Great migration"), Goal = P("12 000 рыб, не менее 60 FPS, методов сколько угодно", "12,000 fish, at least 60 FPS, any number of methods"), Fish = 12000, MaxMethods = M.All.Count, Ok = () => PerfStats.I.Fps >= 60 },
         };
 
         public void ShowChallenges()
@@ -234,7 +234,7 @@ namespace Abyss
             gcAvg = Mathf.Lerp(gcAvg, PerfStats.I.GcAllocFrame, 1 - Mathf.Exp(-3 * Time.unscaledDeltaTime));      // среднее: разовое обновление текста не сбивает отсчёт
             if (active == null) return; bool ok = active.Ok() && M.CountOn <= active.MaxMethods && !g.Busy; hold = ok ? hold + Time.unscaledDeltaTime : 0;
             if (Time.unscaledTime > nextCheck) { nextCheck = Time.unscaledTime + 0.2f; chText.text = $"<b>{Loc.Tr(active.Name)}</b>: {Loc.Tr(active.Goal)}   <color=#{Theme.Hex(ok ? Theme.Good : Theme.Bad)}>{M.CountOn}/{active.MaxMethods} · {hold:0.0} / 3 {Loc.S("с", "s")}</color>"; }
-            if (hold >= 3) { active.Done = true; shell.Complete(5); shell.Toast(Loc.S("Испытание пройдено: ", "Challenge passed: ") + Loc.Tr(active.Name), Theme.Good, 5); Sfx.Play("success"); active = null; chPanel.SetActive(false); }
+            if (hold >= 3) { active.Done = true; shell.Complete(6); shell.Toast(Loc.S("Испытание пройдено: ", "Challenge passed: ") + Loc.Tr(active.Name), Theme.Good, 5); Sfx.Play("success"); active = null; chPanel.SetActive(false); }
         }
     }
 

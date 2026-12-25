@@ -30,7 +30,7 @@ namespace Abyss
                 case "scale": yield return Scale(g, tag); break;
                 case "sweep": yield return Sweep(g, tag); break;
                 case "shots": yield return Shots(g); break;
-                case "uitest": yield return UiTest(g); break;
+                case "uitest": yield return UiTest(g); Loader.Test(); yield break;      // 8. A/B-тест загрузки дважды перезапускает сцену и дописывает результат
                 default: yield return Stages(g, false, tag); break;
             }
             yield return new WaitForSecondsRealtime(0.4f); Application.Quit();
@@ -43,6 +43,9 @@ namespace Abyss
             if (!System.IO.File.Exists(file)) System.IO.File.WriteAllText(file, "first_frame_ms;ready_ms;scene_ms;longest_ms;used_mb;used_peak_mb;peak_ws_mb;peak_private_mb;surface_tex_mb;steps\n");
             System.IO.File.AppendAllText(file, string.Join(";", F((float)Boot.FirstFrameMs), F((float)Boot.ReadyMs), F((float)Boot.SceneMs), F((float)Boot.LongestMs), F(PerfStats.I.TotalUsedMB), F(PerfStats.I.UsedPeakMB), F(pk.ws), F(pk.priv), F(Surfaces.TextureMB), string.Join(", ", Boot.Steps.Select(s => s.name + " " + s.ms.ToString("0")))) + "\n");
         }
+
+        /// <summary>Порядок включения. Метод 14 сам меняет настройки, метод 17 действует только при загрузке: в покадровых сравнениях их нет.</summary>
+        static readonly int[] Order = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16 };
 
         struct Res { public PerfSample s; public float[] c; }
         static IEnumerator Take(AbyssGame g, string name, float warm, float dur, Action<Res> done)
@@ -75,28 +78,28 @@ namespace Abyss
         public static IEnumerator Stages(AbyssGame g, bool ui, string tag = "")
         {
             Running = g.Busy = true; var saved = M.Get(); float fish = Load.Fish.Val; bool auto = g.Auto; g.Auto = true; if (!ui) Load.Fish.Val = 1500; else Load.Fish.Val = Mathf.Min(fish, 1500);
-            var list = new List<Res>(); if (ui) LabShell.I.Toast(Loc.S("Бенчмарк: 14 конфигураций, около 40 секунд", "Benchmark: 14 configurations, about 40 seconds"), Theme.Accent, 5);
-            for (int k = 0; k <= 13; k++)
+            var list = new List<Res>(); if (ui) LabShell.I.Toast(Loc.S("Бенчмарк: 16 конфигураций, около 50 секунд", "Benchmark: 16 configurations, about 50 seconds"), Theme.Accent, 5);
+            for (int k = 0; k <= Order.Length; k++)
             {
-                var v = new bool[M.All.Count]; for (int i = 0; i < k; i++) v[i] = true; g.SetConfig(v); string n = k == 0 ? "Исходное состояние" : "+ " + M.All[k - 1].Name;
+                var v = new bool[M.All.Count]; for (int i = 0; i < k; i++) v[Order[i] - 1] = true; g.SetConfig(v); string n = k == 0 ? "Исходное состояние" : "+ " + M.All[Order[k - 1] - 1].Name;
                 yield return Take(g, n, 0.8f, 2.1f, list.Add); if (ui) LabShell.I.Toast(Loc.Tr(n) + $": {list[k].s.avgFps:0} FPS", Theme.TextDim, 2);
             }
             LabShell.WriteCsv($"stages{tag}.csv", PerfSample.CsvHeader + CostHead, list.Select(r => Line(r.s, r.c)));
             Load.Fish.Val = fish; g.Auto = auto; g.SetConfig(saved); g.Restart(); Running = g.Busy = false;
-            if (!ui) yield break; LabShell.I.Complete(7);
+            if (!ui) yield break; LabShell.I.Complete(8);
             var body = LabShell.I.Modal(Loc.S("Результаты бенчмарка", "Benchmark results"), 1500, 900); var sr = UI.Scroll(body, out var c); sr.RT().Fill(); UI.VStack(c, 0, 12);
             UI.Table(c, new[] { Loc.S("Конфигурация", "Configuration"), "FPS", Loc.S("Кадр, мс", "Frame, ms"), "p95", "GPU", Loc.S("Мусор, КБ", "Garbage, KB"), "Batches", "SetPass", Loc.S("Треуг., тыс.", "Tris, k") }, list.Select(r => new[] { Loc.Tr(r.s.name), r.s.avgFps.ToString("0"), r.s.avgMs.ToString("0.0"), r.s.p95Ms.ToString("0.0"), r.s.gpuMs.ToString("0.0"), r.s.gcKBPerFrame.ToString("0.0"), r.s.batches.ToString("0"), r.s.setPass.ToString("0"), (r.s.tris / 1000).ToString("0") }).ToList(), new[] { 2.8f, 0.8f, 1, 0.8f, 0.8f, 1, 1, 1, 1 });
-            UI.BarChart(c, Loc.S("Время кадра, мс (меньше: лучше)", "Frame time, ms (lower is better)"), list.Select((r, i) => (Loc.Tr(r.s.name), r.s.avgMs, Color.Lerp(Theme.Bad, Theme.Good, i / 13f))).ToList(), v => v.ToString("0.0"), true);
+            UI.BarChart(c, Loc.S("Время кадра, мс (меньше: лучше)", "Frame time, ms (lower is better)"), list.Select((r, i) => (Loc.Tr(r.s.name), r.s.avgMs, Color.Lerp(Theme.Bad, Theme.Good, i / (float)Order.Length))).ToList(), v => v.ToString("0.0"), true);
         }
 
         /// <summary>Исключение по одному: вклад метода в полностью оптимизированной версии.</summary>
         static IEnumerator Ablation(AbyssGame g, string tag)
         {
             Running = g.Busy = true; Load.Fish.Val = 1500; var list = new List<Res>();
-            for (int k = -1; k < 13; k++)
+            foreach (int k in new[] { 0 }.Concat(Order))
             {
-                var v = new bool[M.All.Count]; for (int i = 0; i < 13; i++) v[i] = i != k; g.SetConfig(v);
-                yield return Take(g, k < 0 ? "Все методы" : "без: " + M.All[k].Name, 0.8f, 1.9f, list.Add);
+                var v = new bool[M.All.Count]; foreach (int i in Order) v[i - 1] = i != k; g.SetConfig(v);
+                yield return Take(g, k == 0 ? "Все методы" : "без: " + M.All[k - 1].Name, 0.8f, 1.9f, list.Add);
             }
             LabShell.WriteCsv($"ablation{tag}.csv", PerfSample.CsvHeader + CostHead, list.Select(r => Line(r.s, r.c)));
         }
@@ -137,7 +140,7 @@ namespace Abyss
             // 1. лента методов
             for (int i = 0; i < M.All.Count; i++) { bool a = M.All[i].On; Click(g.Console.Chip(i).gameObject); yield return null; yield return null; bool b = M.All[i].On; Click(g.Console.Chip(i).gameObject); yield return null; Check(a != b && M.All[i].On == a && Sane(), "chip " + (i + 1)); }
             // 2. карточки: переключатели и крайние положения ползунков
-            for (int t = 0; t < 4; t++)
+            for (int t = 0; t < 5; t++)
             {
                 g.Console.SelectTab(t); yield return null; yield return null;
                 foreach (var tg in g.Console.ListRoot.GetComponentsInChildren<PillToggle>()) { bool a = tg.IsOn; Click(tg.gameObject); yield return null; bool b = tg.IsOn; Click(tg.gameObject); yield return null; Check(a != b && tg.IsOn == a, "toggle tab" + t + " " + tg.label.text.Split('\n')[0]); }
@@ -153,6 +156,10 @@ namespace Abyss
             // 6. испытания проходимы
             int[][] sol = { new[] { 1, 2, 4, 5, 10 }, new[] { 4, 9, 11, 12, 13, 1 }, new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 } };
             for (int c = 0; c < 3; c++) { g.Console.TestChallenge(c); yield return null; foreach (var id in sol[c]) M.All[id - 1].Set(true); yield return new WaitForSecondsRealtime(6f); log.Add($"     challenge {c + 1}: fps {PerfStats.I.Fps:0}, gc {PerfStats.I.GcAllocFrame} B"); Check(g.Console.ChallengeDone(c), "challenge " + (c + 1) + " passable"); }
+            // 7. A/B-тесты памяти
+            g.SetAll(true, false); yield return new WaitForSecondsRealtime(1);
+            foreach (var m in new[] { M.Tex, M.Buffer }) { yield return g.AB(m); log.Add("     A/B " + m.Id + ": " + m.LastAB); Check(m.LastAB.Contains("−") && m.On, "A/B test of method " + m.Id + " saves memory"); }
+            foreach (int v in new[] { 1, 2, 0 }) { M.Tex.Ps[0].Val = v; M.Tex.Ps[0].Changed(); yield return null; log.Add($"     mip limit {v}: {Surfaces.TextureMB:0.0} MB"); }
             log.Insert(0, $"fails: {fail} of {log.Count(l => !l.StartsWith("     "))}"); System.IO.File.WriteAllLines(System.IO.Path.Combine(LabShell.OutDir, "uitest.txt"), log);
         }
 
@@ -162,8 +169,8 @@ namespace Abyss
             IEnumerator Shot(string n, float w = 0.5f) { yield return new WaitForSecondsRealtime(w); sh.Screenshot(n); yield return null; yield return null; }
             g.SetAll(false, false); g.Restart(); g.Busy = true; yield return Shot("01_base", 6);
             g.SetAll(true, false); g.Restart(); yield return Shot("02_optimized", 6);
-            g.Console.SelectTab(1); yield return Shot("03_render"); g.Console.SelectTab(2); yield return Shot("04_memory"); g.Console.SelectTab(3); yield return Shot("05_logic");
-            Load.Fish.Val = 12000; g.ApplyAll(); g.Console.SelectTab(4); yield return Shot("06_load12000", 4);
+            g.Console.SelectTab(1); yield return Shot("03_render"); g.Console.SelectTab(2); yield return Shot("04_memory"); g.Console.SelectTab(3); yield return Shot("05_logic"); g.Console.SelectTab(4); yield return Shot("05b_loading");
+            Load.Fish.Val = 12000; g.ApplyAll(); g.Console.SelectTab(5); yield return Shot("06_load12000", 4);
             Load.Fish.Val = 1500; g.ApplyAll(); g.Console.SelectTab(0); g.Console.ShowTheory(M.Grid); yield return Shot("07_theory", 1); sh.CloseTopModal();
             g.Busy = false; yield return g.AB(M.Grid); g.Busy = true; yield return Shot("08_ab"); g.Console.ShowChallenges(); yield return Shot("09_challenges", 1); sh.CloseTopModal();
             sh.ShowIntro(); yield return Shot("10_intro", 1); sh.CloseTopModal();

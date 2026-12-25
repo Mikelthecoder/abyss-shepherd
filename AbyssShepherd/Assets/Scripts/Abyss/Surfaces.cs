@@ -52,7 +52,13 @@ namespace Abyss
             for (int i = 0; i < 6; i++) { if (tex[i]) { if (own[i]) Object.Destroy(tex[i]); else Resources.UnloadAsset(tex[i]); } tex[i] = null; own[i] = false; }
         }
 
-        public static float TextureMB { get { long s = 0; for (int i = 0; i < 6; i++) if (tex[i]) s += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(tex[i]); return s / 1048576f; } }
+        public static float TextureMB { get { double s = 0; for (int i = 0; i < 6; i++) if (tex[i]) s += SizeMB(tex[i]); return (float)s; } }
+        /// <summary>Размер по формату и числу уровней mip: релизная сборка точный размер не сообщает. Read/Write удваивает его.</summary>
+        static double SizeMB(Texture2D t)
+        {
+            int cut = t.ignoreMipmapLimit ? 0 : QualitySettings.globalTextureMipmapLimit; double bits = t.format == TextureFormat.DXT1 ? 4 : t.format == TextureFormat.DXT5 || t.format == TextureFormat.BC7 || t.format == TextureFormat.BC5 ? 8 : 32;
+            return (double)(t.width >> cut) * (t.height >> cut) * bits / 8 * 4 / 3 / 1048576 * (t.isReadable ? 2 : 1);
+        }
         public static string Format => tex[0] ? tex[0].format + " / " + tex[1].format : "";
     }
 }
