@@ -141,6 +141,7 @@ namespace Abyss
             else if (m == M.Field) s += Loc.S("; расчёт карты ", "; map baked in ") + g.Reef.FieldBakeMs.ToString("0.0") + Loc.S(" мс", " ms");
             else if (m == M.Flow) s += M.Flow.On ? Loc.S("; одна карта ", "; one map ") + g.Sharks.FlowMs.ToString("0.00") + Loc.S(" мс", " ms") : Loc.S("; узлов A* ", "; A* nodes ") + g.Sharks.PathNodes;
             else if (m == M.Tex) s = Surfaces.Format + ": " + Surfaces.TextureMB.ToString("0") + Loc.S(" МБ", " MB");
+            else if (m == M.Buffer) s = (g.Cam.allowHDR ? "ARGBHalf" : "ARGB32") + ", MSAA " + Mathf.Max(1, QualitySettings.antiAliasing) + "×, " + Screen.width + "×" + Screen.height + "; GPU " + PerfStats.I.GpuMs.ToString("0.00") + Loc.S(" мс", " ms");
             else if (m == M.Governor) s = Loc.S("Качество: ", "Quality: ") + (g.Quality * 100).ToString("0") + "%";
             return s;
         }

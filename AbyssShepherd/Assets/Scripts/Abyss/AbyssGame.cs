@@ -95,7 +95,7 @@ namespace Abyss
 
         public void ApplyAll()
         {
-            Surfaces.Apply(); Shoal.ApplyWorkers(); Reef.ApplyBatching(); Reef.ApplyKelp(); Reef.ApplyLight(); Bubbles.Apply(); if (Shoal.Count != SafeFish) Shoal.SetCount(SafeFish); else Shoal.RebuildGos(); ApplyCull(); if (Console) Console.Refresh();
+            ApplyBuffer(); Surfaces.Apply(); Shoal.ApplyWorkers(); Reef.ApplyBatching(); Reef.ApplyKelp(); Reef.ApplyLight(); Bubbles.Apply(); if (Shoal.Count != SafeFish) Shoal.SetCount(SafeFish); else Shoal.RebuildGos(); ApplyCull(); if (Console) Console.Refresh();
         }
 
         void ApplyMethod(Method m)
@@ -103,6 +103,7 @@ namespace Abyss
             if (m == M.Grid && Shoal.Count != SafeFish) { Shoal.SetCount(SafeFish); if (Load.Fish.I > Load.BruteLimit && !m.On) shell.Toast(Loc.S($"Полный перебор: косяк временно ограничен до {Load.BruteLimit} рыб", $"Brute force: the shoal is capped at {Load.BruteLimit} fish for now"), Theme.Warn, 4); }
             else if (m == M.Instancing || m == M.Field) Shoal.RebuildGos();
             if (m == M.Batch) Reef.ApplyBatching();
+            if (m == M.Buffer) ApplyBuffer();
             if (m == M.Tex) { Surfaces.Apply(); Reef.ApplyBatching(); }
             if (m == M.Shader) Reef.ApplyKelp();
             if (m == M.Light) Reef.ApplyLight();
@@ -114,9 +115,11 @@ namespace Abyss
         void ParamChanged(Method m)
         {
             float t = Time.unscaledTime + 0.25f;
-            if (m == M.Jobs) Shoal.ApplyWorkers(); else if (m == M.Field) dirtyField = t; else if (m == M.Batch) dirtyDecor = t; else if (m == M.Pool) dirtyPool = t; else if (m == M.Light) Reef.ApplyLight(); else if (m == M.Shader) Reef.ApplyKelp(); else if (m == M.Tex) Surfaces.Apply();
+            if (m == M.Jobs) Shoal.ApplyWorkers(); else if (m == M.Field) dirtyField = t; else if (m == M.Batch) dirtyDecor = t; else if (m == M.Pool) dirtyPool = t; else if (m == M.Light) Reef.ApplyLight(); else if (m == M.Shader) Reef.ApplyKelp(); else if (m == M.Tex) Surfaces.Apply(); else if (m == M.Buffer) ApplyBuffer();
             ApplyCull();
         }
+
+        void ApplyBuffer() { Cam.allowHDR = !M.Buffer.On; QualitySettings.antiAliasing = M.Buffer.On ? new[] { 0, 2, 4 }[M.Buffer.Ps[0].I] : 2; }
 
         void ApplyCull()
         {
@@ -272,7 +275,7 @@ namespace Abyss
         /// <summary>A/B-тест одного метода при неизменных остальных настройках.</summary>
         public IEnumerator AB(Method m)
         {
-            if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2]; bool mem = m == M.Tex; var mb = new float[2];
+            if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2]; bool mem = m == M.Tex || m == M.Buffer; var mb = new float[2];
             for (int k = 0; k < 2; k++)
             {
                 m.Set(k == 1); yield return new WaitForSecondsRealtime(0.6f); PerfStats.I.BeginSample("ab"); Cost.BeginSample(); yield return new WaitForSecondsRealtime(1.3f); r[k] = PerfStats.I.EndSample(); c[k] = Cost.EndSample()[(int)m.Sys]; mb[k] = Boot.PrivateMB();

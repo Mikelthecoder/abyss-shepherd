@@ -72,7 +72,7 @@ namespace Abyss
 
         public static readonly string[] Groups = { P("Косяк", "Shoal"), P("Рендер", "Render"), P("Память", "Memory"), P("Логика", "Logic") };
         public static readonly List<Method> All = new List<Method>();
-        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex;
+        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex, Buffer;
 
         static Method Add(int group, Sys sys, string name, string off, string on, params Param[] ps)
         {
@@ -209,6 +209,14 @@ namespace Abyss
                 P("Цвет хранится в DXT1 (4 бита на пиксель), карты нормалей в DXT5 (8 бит). Видеокарта читает блоки 4×4 без распаковки. Read/Write выключен.", "Colour is stored as DXT1 (4 bits per pixel), normal maps as DXT5 (8 bits). The GPU reads 4×4 blocks without unpacking. Read/Write is off."),
                 P("Сжатие с потерями: на плавных градиентах возможны ступени. Из кода прочитать пиксели уже нельзя.", "Compression is lossy: smooth gradients may show steps. Pixels can no longer be read from code."),
                 "32 бит → 4…8 бит на пиксель", "importer.textureCompression = TextureImporterCompression.Compressed;\nimporter.isReadable = false;\nQualitySettings.globalTextureMipmapLimit = limit;   // 0, 1, 2");
+
+            Buffer = Add(2, Sys.Hud, P("Экономный буфер кадра", "Lean frame buffer"),
+                P("HDR: 8 байт на отсчёт", "HDR: 8 bytes per sample"), P("LDR: 4 байта на отсчёт", "LDR: 4 bytes per sample"),
+                Param.Choice("msaa", "MSAA", 1, P("сглаживание хранит несколько отсчётов на пиксель", "anti-aliasing stores several samples per pixel"), P("нет", "off"), "2×", "4×"));
+            Text(Buffer, P("Камера рисует в буфер ARGBHalf, хотя постобработки в игре нет и лишняя точность отбрасывается при выводе на экран.", "The camera draws into an ARGBHalf buffer although the game has no post-processing and the extra precision is dropped on output."),
+                P("HDR выключен: цвет хранится в 8 битах на канал. Размер буфера падает вдвое, видеокарта пишет меньше данных.", "HDR is off: colour takes 8 bits per channel. The buffer is half as large and the GPU writes less data."),
+                P("Яркие слои, наложенные друг на друга, ограничиваются единицей сразу. Для эффекта Bloom HDR пришлось бы вернуть.", "Bright overlapping layers clamp at one immediately. A bloom effect would need HDR back."),
+                "W·H·(8s + 8) → W·H·(4s + 4)", "camera.allowHDR = false;\nQualitySettings.antiAliasing = samples;   // 0, 2, 4");
         }
 
         public static bool[] Get() { var r = new bool[All.Count]; for (int i = 0; i < r.Length; i++) r[i] = All[i].On; return r; }
