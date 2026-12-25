@@ -18,6 +18,10 @@ namespace Abyss
         /// <summary>Все шесть текстур загружаются в одном кадре, пока игра ждёт.</summary>
         public static void LoadNow() { Release(); for (int i = 0; i < 6; i++) tex[i] = Resources.Load<Texture2D>(PathOf(i)); Finish(); }
 
+        /// <summary>Файлы читаются фоновым потоком движка, главный поток только проверяет готовность.</summary>
+        public static ResourceRequest[] BeginLoad() { Release(); var r = new ResourceRequest[6]; for (int i = 0; i < 6; i++) r[i] = Resources.LoadAsync<Texture2D>(PathOf(i)); return r; }
+        public static IEnumerator EndLoad(ResourceRequest[] r) { for (int i = 0; i < 6; i++) { while (!r[i].isDone) yield return Loader.Wait; tex[i] = (Texture2D)r[i].asset; } Finish(); }
+
         static void Finish() { Assign(); raw = false; Apply(); }
         static void Assign() { for (int i = 0; i < 3; i++) { Mat(i).SetTexture("_MainTex", tex[i * 2]); Mat(i).SetTexture("_BumpMap", tex[i * 2 + 1]); } }
 

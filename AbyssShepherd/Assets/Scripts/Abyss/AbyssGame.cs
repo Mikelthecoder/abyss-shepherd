@@ -24,9 +24,24 @@ namespace Abyss
 
         void Awake() { I = this; Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0; }
 
-        void Start()
+        /// <summary>Пока мир не собран, игровой цикл не выполняется.</summary>
+        public bool Loaded { get; private set; }
+
+        IEnumerator Start()
         {
-            PerfStats.Ensure();
+            PerfStats.Ensure(); Loader.FirstRun(); bool staged = M.Loading.On, bg = staged && M.Loading.Ps[1].I == 1; Loader.Screen screen = null;
+            System.Threading.Tasks.Task<float[]> pad = null; ResourceRequest[] tex = null;
+            if (bg) { tex = Surfaces.BeginLoad(); pad = Sfx.AmbientAsync(55); }
+            if (staged) { screen = new Loader.Screen(); yield return null; }
+            yield return Loader.Run(Steps(staged, bg, tex), staged, M.Loading[0], screen);
+            Boot.Done += OnLoaded; Loaded = true; Boot.Ready(); screen?.Close();
+            if (LabShell.AutoBench && !Loader.Testing) StartCoroutine(Bench.Run(this));
+            if (bg) { while (!pad.IsCompleted) yield return null; Sfx.AmbientFrom(55, pad.Result, 0.14f); }
+        }
+        void OnLoaded() { Boot.Done -= OnLoaded; Loader.Done(this); }
+
+        IEnumerator Steps(bool staged, bool bg, ResourceRequest[] tex)
+        {
             string P(string a, string b) => Loc.P(a, b);
             shell = LabShell.Create(6, "Abyss Shepherd", P("Комплексная оптимизация 3D-игры с крупным косяком", "Full optimization of a 3D game with a large shoal"), new Color(0.2f, 0.95f, 0.78f),
                 P("Повысить производительность трёхмерной игры, в которой тысячи рыб одновременно нагружают процессор, видеокарту и память. Каждый из 14 методов оптимизации можно включить, настроить и измерить прямо в игре.",
@@ -41,21 +56,24 @@ namespace Abyss
                 new LabTask(P("Пройти испытание", "Pass a challenge"), P("кнопка «Испытания»: достигните цели ограниченным набором методов", "the \"Challenges\" button: reach the goal with a limited set of methods")),
                 new LabTask(P("Привести косяк к источнику", "Lead the shoal to a spring"), P("удерживайте рыб в круге света, пока источник не расцветёт", "keep the fish inside the light circle until the spring blooms")),
                 new LabTask(P("Выполнить полный бенчмарк", "Run the full benchmark"), P("кнопка «Бенчмарк»: методы включаются по одному, результаты сохраняются в Results", "the \"Benchmark\" button: methods turn on one by one, results go to Results")));
-            Boot.Step("интерфейс"); Surfaces.LoadNow(); Boot.Step("текстуры"); BuildWorld(); Boot.Step("мир");
+            Boot.Step("интерфейс"); yield return "Интерфейс";
+            if (!bg) { Surfaces.LoadNow(); Boot.Step("текстуры"); yield return "Текстуры"; }
+            yield return BuildWorld(); Boot.Step("мир");
+            if (bg) { yield return Surfaces.EndLoad(tex); Boot.Step("ожидание текстур"); yield return "Текстуры"; }
             Console = gameObject.AddComponent<Console>(); Console.Build(this, shell);
             shell.OnBenchmark = () => { if (!Busy) StartCoroutine(Bench.Stages(this, true)); };
             foreach (var m in M.All) { var mm = m; m.Changed = () => { ApplyMethod(mm); Console.Refresh(); }; foreach (var p in m.Ps) p.Changed = () => ParamChanged(mm); }
             Load.Fish.Changed = () => dirtyFish = Time.unscaledTime + 0.3f; Load.Coral.Changed = () => dirtyDecor = Time.unscaledTime + 0.3f; Load.Kelp.Changed = () => dirtyKelp = Time.unscaledTime + 0.3f;
             Load.Sharks.Changed = () => Sharks.SetCount(Load.Sharks.I);
-            Profile.Apply(); ApplyAll(); Boot.Step("пульт и настройка методов");
-            Sfx.Ambient(55, 0.14f); Boot.Step("звук"); Boot.Ready();
-            if (LabShell.AutoBench) StartCoroutine(Bench.Run(this));
+            if (staged) { yield return null; Shoal.ApplyWorkers(); Bubbles.Apply(); ApplyCull(); Console.Refresh(); } else ApplyAll();      // риф, водоросли и свет уже собраны с нужными настройками
+            Boot.Step("пульт и настройка методов");
+            if (!bg) { Sfx.Ambient(55, 0.14f); Boot.Step("звук"); }
         }
 
-        void BuildWorld()
+        IEnumerator BuildWorld()
         {
-            var cg = new GameObject("Main Camera") { tag = "MainCamera" }; Cam = cg.AddComponent<Camera>(); cg.AddComponent<AudioListener>(); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = new Color(0.012f, 0.085f, 0.13f); Cam.farClipPlane = 260; Cam.nearClipPlane = 0.3f; Cam.fieldOfView = 62; Cam.layerCullSpherical = true;
-            Reef = new GameObject("Reef").AddComponent<Reef>(); Reef.Build();
+            var cg = new GameObject("Main Camera") { tag = "MainCamera" }; Cam = cg.AddComponent<Camera>(); cg.AddComponent<AudioListener>(); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = new Color(0.012f, 0.085f, 0.13f); Cam.farClipPlane = 260; Cam.nearClipPlane = 0.3f; Cam.fieldOfView = 62; Cam.layerCullSpherical = true; ApplyBuffer();
+            Reef = new GameObject("Reef").AddComponent<Reef>(); yield return Reef.Build();
             var mg = new GameObject("Manta", typeof(MeshFilter), typeof(MeshRenderer)); manta = mg.transform; manta.position = new Vector3(0, 14, -6); mg.GetComponent<MeshFilter>().sharedMesh = Meshes.Manta();
             mantaMat = Reef.Lit(Color.white, 0.6f, 0.6f); mantaMat.SetFloat("_Flap", 1); mantaMat.SetFloat("_Rim", 1.1f); mg.GetComponent<MeshRenderer>().sharedMaterial = mantaMat; Reef.Glow(manta, new Color(0.2f, 1f, 0.8f, 0.16f), 11);
             pulse = new GameObject("Pulse").transform; pulseR = pulse.gameObject.AddComponent<SpriteRenderer>(); pulseR.sprite = Gfx.Ring; pulseR.sharedMaterial = Mats.SpriteAdditive; pulse.rotation = Quaternion.Euler(90, 0, 0); pulseR.color = Color.clear;
@@ -68,18 +86,18 @@ namespace Abyss
                 var beam = new GameObject("Beam").transform; beam.SetParent(root, false); beam.localPosition = Vector3.up * 15;
                 for (int k = 0; k < 2; k++) { var b = new GameObject("B").AddComponent<SpriteRenderer>(); b.transform.SetParent(beam, false); b.transform.localRotation = Quaternion.Euler(0, 90 * k, 0); b.transform.localScale = new Vector3(9, 46, 1); b.sprite = Gfx.Glow; b.sharedMaterial = Mats.SpriteAdditive; b.color = new Color(0.25f, 1f, 0.6f, 0.3f); }
                 var ring = new GameObject("Ring").AddComponent<SpriteRenderer>(); ring.transform.SetParent(beam, false); ring.transform.localPosition = Vector3.down * 11; ring.transform.localRotation = Quaternion.Euler(90, 0, 0); ring.transform.localScale = Vector3.one * 26; ring.sprite = Gfx.Ring; ring.sharedMaterial = Mats.SpriteAdditive; ring.color = new Color(0.3f, 1f, 0.6f, 0.35f);
-                beams.Add(beam);
+                beams.Add(beam); yield return null;
             }
             var pr = new System.Random(4);
             for (int i = 0; i < 14; i++) { var t = new GameObject("Plankton").transform; Reef.Glow(t, new Color(0.7f, 1f, 0.35f, 0.9f), 2.4f); plankton.Add(t); PlacePlankton(t, pr); }
-            // взвесь
+            yield return "Источники"; // взвесь
             var ps = new GameObject("Snow").AddComponent<ParticleSystem>(); var mn = ps.main; mn.maxParticles = 700; mn.startLifetime = 9; mn.startSpeed = 0.25f; mn.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.16f); mn.startColor = new Color(0.6f, 0.95f, 1f, 0.45f); mn.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission; em.rateOverTime = 75; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(60, 30, 60); var psr = ps.GetComponent<ParticleSystemRenderer>(); psr.sharedMaterial = Mats.Particle(Gfx.Glow); ps.transform.SetParent(manta, false);
 
-            Shoal = new GameObject("Shoal").AddComponent<Shoal>(); Shoal.Init(); Shoal.Nursery = new[] { new Vector3(0, 12, 0), new Vector3(8, 10, -6), new Vector3(-8, 12, 6) }; Shoal.ResetShoal(Load.Fish.I);
+            yield return null; Shoal = new GameObject("Shoal").AddComponent<Shoal>(); Shoal.Init(); Shoal.Nursery = new[] { new Vector3(0, 12, 0), new Vector3(8, 10, -6), new Vector3(-8, 12, 6) }; Shoal.ResetShoal(Load.Fish.I);
             Shoal.OnEaten = p => { Bubbles.Burst(p, 6); Sfx.Play("hit", 0.25f); };
-            Sharks = new GameObject("Sharks").AddComponent<SharkPack>(); Sharks.Init(Reef); Sharks.SetCount(Load.Sharks.I);
-            Bubbles = new GameObject("Bubbles").AddComponent<Bubbles>(); Bubbles.Init();
+            yield return "Косяк"; Sharks = new GameObject("Sharks").AddComponent<SharkPack>(); Sharks.Init(Reef); Sharks.SetCount(Load.Sharks.I);
+            yield return "Акулы"; Bubbles = new GameObject("Bubbles").AddComponent<Bubbles>(); Bubbles.Init();
             Radar = Radar.Create(shell.Content);
         }
 
@@ -132,7 +150,7 @@ namespace Abyss
         // ======================= игровой цикл =======================
         void Update()
         {
-            Cost.NextFrame();
+            if (!Loaded) return; Cost.NextFrame();
             if (Due(ref dirtyFish)) Shoal.SetCount(SafeFish);
             if (Due(ref dirtyDecor)) Reef.RebuildDecor();
             if (Due(ref dirtyKelp)) Reef.RebuildKelp();
@@ -155,7 +173,7 @@ namespace Abyss
 
         void LateUpdate()
         {
-            // камера
+            if (!Loaded) return; // камера
             var look = manta.position + Vector3.up * 1.2f; float py = (camYaw + yaw) * Mathf.Deg2Rad, pp = camPitch * Mathf.Deg2Rad;
             var want = look - new Vector3(Mathf.Sin(py) * Mathf.Cos(pp), -Mathf.Sin(pp), Mathf.Cos(py) * Mathf.Cos(pp)) * camDist; want.y = Mathf.Max(want.y, Kernel.Seabed(want.x, want.z) + 1.2f);
             Cam.transform.position = snapCam ? want : Vector3.Lerp(Cam.transform.position, want, 1 - Mathf.Exp(-6 * Time.deltaTime)); snapCam = false; Cam.transform.LookAt(look + manta.forward * 3);
@@ -275,6 +293,7 @@ namespace Abyss
         /// <summary>A/B-тест одного метода при неизменных остальных настройках.</summary>
         public IEnumerator AB(Method m)
         {
+            if (m == M.Loading) { Loader.Test(); yield break; }
             if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2]; bool mem = m == M.Tex || m == M.Buffer; var mb = new float[2];
             for (int k = 0; k < 2; k++)
             {

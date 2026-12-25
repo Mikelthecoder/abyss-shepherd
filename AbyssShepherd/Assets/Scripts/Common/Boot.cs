@@ -26,6 +26,7 @@ namespace Labs.Common
         public static void Begin() { sceneAt = stepAt = Now; ready = false; LongestMs = 0; Steps.Clear(); I.StartCoroutine(I.Watch()); }
         /// <summary>Конец очередного шага загрузки.</summary>
         public static void Step(string name) { double t = Now; Steps.Add((name, t - stepAt)); stepAt = t; }
+        public static event Action Done;
         /// <summary>Мир собран: загрузка закончится вместе с этим кадром.</summary>
         public static void Ready() => ready = true;
 
@@ -36,7 +37,7 @@ namespace Labs.Common
             {
                 yield return eof; double t = Now; LongestMs = Math.Max(LongestMs, t - last); last = t;
                 if (first) { first = false; FirstFrameMs = t; }
-                if (ready) { SceneMs = t - sceneAt; if (ReadyMs <= 0) ReadyMs = t; yield break; }
+                if (ready) { SceneMs = t - sceneAt; if (ReadyMs <= 0) ReadyMs = t; Done?.Invoke(); yield break; }
             }
         }
 

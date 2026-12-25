@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using Labs.Common;
 using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -38,7 +40,7 @@ namespace Abyss
             return m;
         }
 
-        public void Build()
+        public IEnumerator Build()
         {
             var bed = new GameObject("Seabed", typeof(MeshFilter), typeof(MeshRenderer));
             bed.transform.SetParent(transform); bed.GetComponent<MeshFilter>().sharedMesh = Meshes.SeabedMesh(150);
@@ -50,9 +52,9 @@ namespace Abyss
             RenderSettings.ambientSkyColor = new Color(0.1f, 0.3f, 0.4f); RenderSettings.ambientEquatorColor = new Color(0.04f, 0.14f, 0.2f); RenderSettings.ambientGroundColor = new Color(0.02f, 0.05f, 0.08f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.012f, 0.085f, 0.13f); RenderSettings.fogDensity = 0.0185f;
 
-            // скалы: неподвижные препятствия
+            yield return "Дно"; // скалы: неподвижные препятствия
             var rnd = new System.Random(11); var rm = Surfaces.Mat(1);
-            var meshes = new[] { Meshes.Rock(1), Meshes.Rock(2), Meshes.Rock(3) };
+            var meshes = new Mesh[3]; for (int i = 0; i < 3; i++) { meshes[i] = Meshes.Rock(i + 1); yield return null; }
             for (int tries = 0; Rocks.Count < 34 && tries < 900; tries++)
             {
                 float x = (float)(rnd.NextDouble() * 2 - 1) * 76, z = (float)(rnd.NextDouble() * 2 - 1) * 76, r = 3.2f + (float)rnd.NextDouble() * 5f;
@@ -66,8 +68,9 @@ namespace Abyss
                 go.transform.SetParent(transform); go.transform.position = new Vector3(x, y + h * 0.25f, z); go.transform.localScale = new Vector3(r, h * 0.75f, r); go.transform.rotation = Quaternion.Euler(0, tries * 37, 0);
                 var mesh = meshes[Rocks.Count % 3]; go.GetComponent<MeshFilter>().sharedMesh = mesh; go.GetComponent<MeshRenderer>().sharedMaterial = rm;
                 var mc = go.GetComponent<MeshCollider>(); mc.convex = true; mc.sharedMesh = mesh;
-                Rocks.Add(new RockInfo { x = x, z = z, r = r, top = y + h });
+                Rocks.Add(new RockInfo { x = x, z = z, r = r, top = y + h }); yield return null;
             }
+            yield return "Скалы";
             for (int i = 0; i < 3; i++) coralMesh[i] = Meshes.Coral(i);
             reefMat = Surfaces.Mat(2);
             kelpMat = Lit(Color.white, 0.12f, 0.4f); kelpMat.enableInstancing = true;
@@ -82,9 +85,9 @@ namespace Abyss
                 var l = g.AddComponent<Light>(); l.type = LightType.Point; l.range = 22; l.intensity = 2.6f; l.color = pal[i % 4]; l.shadowResolution = LightShadowResolution.High; glows.Add(l);
                 var c = new GameObject("Bulb", typeof(MeshFilter), typeof(MeshRenderer)); c.transform.SetParent(g.transform, false); c.transform.localPosition = Vector3.down * 3.2f; c.transform.localScale = Vector3.one * 2.4f;
                 c.GetComponent<MeshFilter>().sharedMesh = coralMesh[i % 2]; var cm = Lit(pal[i % 4], 1.7f); c.GetComponent<MeshRenderer>().sharedMaterial = cm;
-                Glow(g.transform, pal[i % 4].WithA(0.35f), 9);
+                Glow(g.transform, pal[i % 4].WithA(0.35f), 9); yield return null;
             }
-            BakeField(); RebuildDecor(); RebuildKelp(); ApplyLight();
+            BakeField(); yield return "Риф"; RebuildDecor(); yield return "Водоросли"; RebuildKelp(); yield return null; ApplyLight();
         }
 
         public static SpriteRenderer Glow(Transform parent, Color c, float size)
@@ -101,7 +104,12 @@ namespace Abyss
             int res = Mathf.Clamp(Mathf.RoundToInt(M.Field[0] / 32f) * 32, 32, 256);
             if (Field.IsCreated) Field.Dispose();
             Field = new NativeArray<float4>(res * res, Allocator.Persistent); FieldRes = res; FieldCell = Kernel.World * 2 / res;
-            for (int iz = 0; iz < res; iz++) for (int ix = 0; ix < res; ix++)
+            if (M.Loading.On && M.Loading.Ps[1].I == 1)
+            {
+                var rk = new NativeArray<float4>(Rocks.Count, Allocator.TempJob); for (int i = 0; i < rk.Length; i++) rk[i] = new float4(Rocks[i].x, Rocks[i].z, Rocks[i].r, Rocks[i].top);
+                new FieldJob { rocks = rk, field = Field, res = res, cell = FieldCell }.Schedule(res, 8).Complete(); rk.Dispose();
+            }
+            else for (int iz = 0; iz < res; iz++) for (int ix = 0; ix < res; ix++)
                 {
                     float x = -Kernel.World + (ix + 0.5f) * FieldCell, z = -Kernel.World + (iz + 0.5f) * FieldCell;
                     float best = 1e9f; var f = new float4(0, 0, 1e9f, -100);

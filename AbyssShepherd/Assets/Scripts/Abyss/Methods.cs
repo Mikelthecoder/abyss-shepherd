@@ -70,9 +70,9 @@ namespace Abyss
         static string F(float v, string f) => v.ToString(f, CultureInfo.InvariantCulture);
         static string Mt(float v) => F(v, "0") + Loc.S(" м", " m");
 
-        public static readonly string[] Groups = { P("Косяк", "Shoal"), P("Рендер", "Render"), P("Память", "Memory"), P("Логика", "Logic") };
+        public static readonly string[] Groups = { P("Косяк", "Shoal"), P("Рендер", "Render"), P("Память", "Memory"), P("Логика", "Logic"), P("Загрузка", "Loading") };
         public static readonly List<Method> All = new List<Method>();
-        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex, Buffer;
+        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex, Buffer, Loading;
 
         static Method Add(int group, Sys sys, string name, string off, string on, params Param[] ps)
         {
@@ -217,6 +217,15 @@ namespace Abyss
                 P("HDR выключен: цвет хранится в 8 битах на канал. Размер буфера падает вдвое, видеокарта пишет меньше данных.", "HDR is off: colour takes 8 bits per channel. The buffer is half as large and the GPU writes less data."),
                 P("Яркие слои, наложенные друг на друга, ограничиваются единицей сразу. Для эффекта Bloom HDR пришлось бы вернуть.", "Bright overlapping layers clamp at one immediately. A bloom effect would need HDR back."),
                 "W·H·(8s + 8) → W·H·(4s + 4)", "camera.allowHDR = false;\nQualitySettings.antiAliasing = samples;   // 0, 2, 4");
+
+            Loading = Add(4, Sys.Hud, P("Поэтапная загрузка", "Staged loading"),
+                P("всё создаётся в одном кадре", "everything is created in one frame"), P("шаги с бюджетом времени и фоновые потоки", "steps with a time budget and background threads"),
+                new Param("budget", P("Бюджет кадра загрузки", "Loading frame budget"), 4, 100, 25, true, v => F(v, "0") + Loc.S(" мс", " ms"), P("меньше: плавнее экран загрузки, но сама загрузка дольше", "lower keeps the loading screen smoother but loading takes longer")),
+                Param.Choice("bg", P("Фоновые потоки", "Background threads"), 1, P("текстуры, звук и карта расстояний готовятся вне главного потока", "textures, sound and the distance map are prepared off the main thread"), P("нет", "off"), P("да", "on")));
+            Text(Loading, P("Мир, интерфейс, текстуры и звук создаются в одном вызове Start. Окно не отвечает, пока всё не готово, а риф собирается дважды.", "The world, UI, textures and sound are all created in one Start call. The window hangs until everything is ready, and the reef is built twice."),
+                P("Экран загрузки появляется первым. Текстуры читает Resources.LoadAsync, звук синтезируется в Task, карта расстояний считается в Job. Остальное разбито на шаги: превышен бюджет, значит продолжение в следующем кадре.", "The loading screen appears first. Textures use Resources.LoadAsync, sound is synthesised in a Task, the distance map is computed in a job. The rest is split into steps: once the budget is spent, work continues next frame."),
+                P("Порядок шагов нужно соблюдать вручную: до конца загрузки части мира ещё не существуют.", "The order of steps must be kept by hand: parts of the world do not exist until loading ends."),
+                "T_main → max(T_steps, T_async)", "while (steps.MoveNext())\n  if (watch.ElapsedMilliseconds > budget) {\n    yield return null;      // отдать кадр движку\n    watch.Restart();\n  }");
         }
 
         public static bool[] Get() { var r = new bool[All.Count]; for (int i = 0; i < r.Length; i++) r[i] = All[i].On; return r; }

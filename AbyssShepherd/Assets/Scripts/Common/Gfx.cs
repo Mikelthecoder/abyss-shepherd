@@ -210,6 +210,15 @@ namespace Labs.Common
             ambient.Play();
         }
 
+        /// <summary>Отсчёты фонового звука считаются в другом потоке: AudioClip создаётся потом, на главном.</summary>
+        public static System.Threading.Tasks.Task<float[]> AmbientAsync(float baseFreq) => System.Threading.Tasks.Task.Run(() => PadData(baseFreq));
+        public static void AmbientFrom(float baseFreq, float[] data, float vol)
+        {
+            var clip = AudioClip.Create("pad", data.Length, 1, SR, false); clip.SetData(data, 0); clips["pad" + baseFreq.ToString("0")] = clip; Ambient(baseFreq, vol);
+        }
+        /// <summary>Удаляет созданные звуки: повторная загрузка сцены проходит как первая.</summary>
+        public static void Forget() { if (ambient) ambient.Stop(); foreach (var c in clips.Values) if (c) UnityEngine.Object.Destroy(c); clips.Clear(); }
+
         public static void ToggleMute()
         {
             Muted = !Muted;
@@ -228,12 +237,13 @@ namespace Labs.Common
         static AudioClip Build(string name, float seconds, Func<float, float> f)
         {
             int n = Mathf.CeilToInt(seconds * SR);
-            var data = new float[n];
-            for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f(i / (float)SR), -1f, 1f);
+            var data = Samples(n, f);
             var clip = AudioClip.Create(name, n, 1, SR, false);
             clip.SetData(data, 0);
             return clip;
         }
+
+        static float[] Samples(int n, Func<float, float> f) { var data = new float[n]; for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f(i / (float)SR), -1f, 1f); return data; }
 
         static float Env(float t, float a, float d) => t < a ? t / a : Mathf.Exp(-(t - a) / d);
         static readonly System.Random rng = new System.Random(7);
@@ -265,11 +275,13 @@ namespace Labs.Common
             }
         }
 
-        static AudioClip MakePad(float f0)
+        static AudioClip MakePad(float f0) { var d = PadData(f0); var c = AudioClip.Create("pad", d.Length, 1, SR, false); c.SetData(d, 0); return c; }
+
+        static float[] PadData(float f0)
         {
             float[] ratios = { 1f, 1.5f, 2f, 2.5f, 3f };
             const float len = 12f;
-            return Build("pad", len, t =>
+            return Samples(Mathf.CeilToInt(len * SR), t =>
             {
                 float s = 0;
                 for (int i = 0; i < ratios.Length; i++)

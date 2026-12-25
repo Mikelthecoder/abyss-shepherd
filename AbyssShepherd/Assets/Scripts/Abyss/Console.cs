@@ -27,7 +27,7 @@ namespace Abyss
             var left = UI.Panel(root, Theme.Panel.WithA(0.94f), 16, "Console"); left.RT().Stretch(new Vector2(0, 0), new Vector2(0, 1), new Vector2(16, 16), new Vector2(436, -16));
             var head = UI.Make("Head", left.transform); head.Stretch(new Vector2(0, 1), new Vector2(1, 1), new Vector2(14, -98), new Vector2(-14, -12)); UI.VStack(head, 0, 8);
             var hr = UI.Make("HR", head); hr.Size(28); UI.HStack(hr, 0, 8); UI.Label(hr, P("Методы оптимизации", "Optimization methods"), 20, Theme.Text, TextAnchor.MiddleLeft, FontStyle.Bold).Size(28, -1, 1); onCount = UI.Label(hr, "", 18, shell.Accent, TextAnchor.MiddleRight, FontStyle.Bold); onCount.Size(28, 80);
-            tabs = UI.Segment(head, M.Groups.Concat(new[] { P("Сцена", "Load") }).ToArray(), 0, i => { tab = i; Fill(); }, shell.Accent.WithA(0.6f), 38, 14);
+            tabs = UI.Segment(head, M.Groups.Concat(new[] { P("Сцена", "Load") }).ToArray(), 0, i => { tab = i; Fill(); }, shell.Accent.WithA(0.6f), 38, 13);
             var sr = UI.Scroll(left, out list); sr.RT().Fill(14, 154, 14, 106); var vs = UI.VStack(list, 0, 10); vs.padding = new RectOffset(0, 4, 0, 8);
             var foot = UI.Make("Foot", left.transform); foot.Stretch(Vector2.zero, new Vector2(1, 0), new Vector2(14, 12), new Vector2(-14, 146)); UI.VStack(foot, 0, 7);
             RectTransform Row() { var r = UI.Make("Row", foot); r.Size(38); UI.HStack(r, 0, 7).childForceExpandWidth = true; return r; }
@@ -141,6 +141,7 @@ namespace Abyss
             else if (m == M.Field) s += Loc.S("; расчёт карты ", "; map baked in ") + g.Reef.FieldBakeMs.ToString("0.0") + Loc.S(" мс", " ms");
             else if (m == M.Flow) s += M.Flow.On ? Loc.S("; одна карта ", "; one map ") + g.Sharks.FlowMs.ToString("0.00") + Loc.S(" мс", " ms") : Loc.S("; узлов A* ", "; A* nodes ") + g.Sharks.PathNodes;
             else if (m == M.Tex) s = Surfaces.Format + ": " + Surfaces.TextureMB.ToString("0") + Loc.S(" МБ", " MB");
+            else if (m == M.Loading) s = (Loader.LastStaged ? Loc.S("По шагам: ", "Staged: ") : Loc.S("В одном кадре: ", "In one frame: ")) + Loader.LastScene.ToString("0") + Loc.S(" мс, самый долгий кадр ", " ms, longest frame ") + Loader.LastLongest.ToString("0") + Loc.S(" мс", " ms");
             else if (m == M.Buffer) s = (g.Cam.allowHDR ? "ARGBHalf" : "ARGB32") + ", MSAA " + Mathf.Max(1, QualitySettings.antiAliasing) + "×, " + Screen.width + "×" + Screen.height + "; GPU " + PerfStats.I.GpuMs.ToString("0.00") + Loc.S(" мс", " ms");
             else if (m == M.Governor) s = Loc.S("Качество: ", "Quality: ") + (g.Quality * 100).ToString("0") + "%";
             return s;
@@ -149,7 +150,7 @@ namespace Abyss
         void Update()
         {
             springFill.RT().anchorMax = new Vector2(Mathf.Max(0.02f, g.SpringProgress / 100f), 1); energyFill.RT().anchorMax = new Vector2(Mathf.Max(0.03f, g.Energy / 100f), 1);
-            TickChallenge();
+            if (!g.Loaded) return; TickChallenge();
             if (Time.unscaledTime < nextText) return; nextText = Time.unscaledTime + 0.25f;
             float max = 1, sum = 0; for (int i = 0; i < Cost.N; i++) { max = Mathf.Max(max, Cost.Smooth[i]); sum += Cost.Smooth[i]; }
             for (int i = 0; i < Cost.N; i++) { bars[i].RT().anchorMax = new Vector2(Mathf.Clamp(Cost.Smooth[i] / max, 0.015f, 1), 1); barText[i].text = Cost.Smooth[i].ToString("0.00"); }

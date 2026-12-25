@@ -292,6 +292,26 @@ namespace Abyss
         }
     }
 
+    /// <summary>Карта расстояний до скал, строка за строкой.</summary>
+    [BurstCompile(FloatMode = FloatMode.Fast)]
+    public struct FieldJob : IJobParallelFor
+    {
+        [ReadOnly] public NativeArray<float4> rocks; [NativeDisableParallelForRestriction] public NativeArray<float4> field; public int res; public float cell;
+        public void Execute(int iz)
+        {
+            for (int ix = 0; ix < res; ix++)
+            {
+                float x = -Kernel.World + (ix + 0.5f) * cell, z = -Kernel.World + (iz + 0.5f) * cell, best = 1e9f; var f = new float4(0, 0, 1e9f, -100);
+                for (int k = 0; k < rocks.Length; k++)
+                {
+                    var r = rocks[k]; float dx = x - r.x, dz = z - r.y, len = math.sqrt(dx * dx + dz * dz) + 0.001f, d = len - r.z;
+                    if (d < best) { best = d; f = new float4(dx / len, dz / len, d, r.w); }
+                }
+                field[ix + iz * res] = f;
+            }
+        }
+    }
+
     // ================== обёртки: обычный Job и Job, компилируемый Burst ==================
     public struct StepJob : IJobParallelFor { public SimParams p; public SimPtrs d; public void Execute(int i) => Kernel.Step(i, ref p, ref d); }
     [BurstCompile(FloatMode = FloatMode.Fast)]
