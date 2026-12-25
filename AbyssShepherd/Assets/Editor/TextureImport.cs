@@ -5,6 +5,7 @@ namespace Abyss.EditorTools
     /// <summary>Импорт текстур поверхностей: блочное сжатие, без копии в оперативной памяти.</summary>
     public class TextureImport : AssetPostprocessor
     {
+        public override uint GetVersion() => 15;      // смена номера заставляет Unity импортировать текстуры заново
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith("Assets/Resources/Textures/")) return;
