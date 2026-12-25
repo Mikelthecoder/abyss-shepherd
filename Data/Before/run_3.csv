@@ -1,0 +1,2 @@
+﻿config;frames;fps;ms;p95_ms;worst_ms;cpu_main_ms;gpu_ms;gc_kb_frame;gc_collections;gc_reserved_mb;total_used_mb;texture_mb;mesh_mb;batches;drawcalls;setpass;tris;verts;cpu_work_ms;cpu_render_ms;used_peak_mb;peak_ws_mb;peak_private_mb;sim_ms;obstacles_ms;fishdraw_ms;kelp_ms;ai_ms;hud_ms;effects_ms
+Исходное состояние;112;9.32;107.24;132.9;168.55;107.24;15.2;411;103;12.9;248.17;0;0;3828.2;3828.2;3579.66;5244615;2823859;106.82;17.81;249.07;417.85;793.02;44.825;39.641;0.964;4.829;1.297;1.119;0.601

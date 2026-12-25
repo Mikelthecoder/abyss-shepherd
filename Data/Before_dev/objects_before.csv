@@ -1,0 +1,44 @@
+type;name;count;mb
+Texture2D;*;42;243.707
+RenderTexture;*;4;103.415
+RenderTexture;TempBuffer 2 1600x900;1;54.933
+Texture2D;coral_n;1;42.667
+Texture2D;rock_n;1;42.667
+Texture2D;sand_n;1;42.667
+Texture2D;coral_c;1;37.334
+Texture2D;rock_c;1;37.334
+Texture2D;sand_c;1;37.334
+RenderTexture;Shadowmap;1;32.001
+RenderTexture;Camera DepthTexture;1;10.987
+RenderTexture;Screenspace ShadowMap;1;5.494
+Mesh;*;178;5.48
+Material;*;2496;4.598
+Material;AbyssLit;1532;2.934
+Shader;*;18;2.831
+Mesh;Kelp(Clone);160;2.671
+Texture2D;Splash Screen Unity Logo;1;2.667
+Mesh;Seabed;1;2.256
+AudioClip;*;2;2.104
+AudioClip;pad;1;2.02
+Object;*;19;1.475
+MeshRenderer;*;2682;1.463
+Object;AudioManager;1;1.381
+Material;Surface_coral;452;1.114
+Shader;Abyss/Terrain;1;1.074
+Transform;*;2782;1.03
+MeshRenderer;Fish;1500;0.818
+GameObject;*;3098;0.653
+Texture2D;;14;0.598
+Shader;Abyss/Lit;1;0.564
+Material;AbyssLit (Instance);490;0.503
+Cubemap;*;3;0.502
+Cubemap;Default-Skybox-Cubemap;1;0.5
+Font;*;4;0.423
+GameObject;Fish;1500;0.366
+Shader;Legacy Shaders/Diffuse;1;0.334
+Rigidbody;*;1500;0.298
+Rigidbody;Fish;1500;0.298
+Transform;Shoal;1;0.284
+MeshRenderer;Bubble(Clone);490;0.267
+Transform;Fish;1500;0.263
+MeshRenderer;Coral;450;0.245

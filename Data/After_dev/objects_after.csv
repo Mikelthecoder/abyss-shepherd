@@ -1,0 +1,35 @@
+type;name;count;mb
+RenderTexture;*;4;58.935
+RenderTexture;TempBuffer 1 1600x900;1;38.453
+Texture2D;*;41;27.58
+Mesh;*;34;13.905
+Mesh;ReefChunk;16;11.081
+RenderTexture;Camera DepthTexture;1;10.987
+RenderTexture;Screenspace ShadowMap;1;5.494
+Texture2D;coral_n;1;5.334
+Texture2D;rock_n;1;5.334
+Texture2D;sand_n;1;5.334
+RenderTexture;Shadowmap;1;4.001
+Shader;*;18;2.792
+Texture2D;Splash Screen Unity Logo;1;2.667
+Texture2D;coral_c;1;2.667
+Texture2D;rock_c;1;2.667
+Texture2D;sand_c;1;2.667
+Mesh;Seabed;1;2.256
+AudioClip;*;2;2.104
+AudioClip;pad;1;2.02
+Object;*;19;1.475
+Object;AudioManager;1;1.381
+Shader;Abyss/Terrain;1;1.046
+Shader;Abyss/Lit;1;0.554
+Cubemap;*;3;0.502
+Cubemap;Default-Skybox-Cubemap;1;0.5
+Texture2D;;13;0.473
+Font;*;4;0.442
+MeshRenderer;*;698;0.381
+Canvas;*;1;0.374
+Canvas;UI;1;0.374
+Shader;Legacy Shaders/Diffuse;1;0.334
+MeshRenderer;Bubble(Clone);600;0.327
+Transform;*;796;0.254
+Font;Exo2-Medium;1;0.201

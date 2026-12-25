@@ -1,0 +1,2 @@
+﻿config;frames;fps;ms;p95_ms;worst_ms;cpu_main_ms;gpu_ms;gc_kb_frame;gc_collections;gc_reserved_mb;total_used_mb;texture_mb;mesh_mb;batches;drawcalls;setpass;tris;verts;cpu_work_ms;cpu_render_ms;used_peak_mb;peak_ws_mb;peak_private_mb;sim_ms;obstacles_ms;fishdraw_ms;kelp_ms;ai_ms;hud_ms;effects_ms
+Методы: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17;3462;288.43;3.47;4.52;7.85;3.46;2.96;0.06;0;11.68;220.06;87.02;14.23;261.99;261.99;214.19;2167860;1213540;3.31;1.32;220.46;455.74;502.56;0.357;0;0.109;0.033;0.019;0.006;0.142
