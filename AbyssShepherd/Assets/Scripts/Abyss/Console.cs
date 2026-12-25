@@ -78,6 +78,7 @@ namespace Abyss
             cards.Clear();
             if (tab == M.Groups.Length) { FillLoad(); return; }
             foreach (var m in M.All.Where(x => x.Group == tab)) MakeCard(m);
+            if (tab == 4) MakeBuildCard();
             list.anchoredPosition = Vector2.zero; Refresh();
         }
 
@@ -104,6 +105,15 @@ namespace Abyss
             UI.Btn(r, P("Как это работает", "How it works"), () => ShowTheory(m), null, 14, 34).Size(34, 90, 1.5f);
             UI.Btn(r, P("Сброс", "Reset"), () => { foreach (var p in m.Ps) { p.Val = p.Def; p.Changed?.Invoke(); } Fill(); }, null, 14, 34).Size(34, 50, 0.8f);
             cards.Add(c);
+        }
+
+        void MakeBuildCard()
+        {
+            var box = UI.Panel(list, Theme.Bg.WithA(0.75f), 12, "Card18"); UI.VStack(box, 12, 8); UI.FitHeight(box); var pk = Boot.Peak(); string S(double v) => (v / 1000).ToString("0.00") + Loc.S(" с", " s");
+            UI.Label(box.transform, "<b>18. " + Loc.Tr(M.Build.Name) + $"</b>\n<size=13><color=#{Theme.Hex(Theme.TextDim)}>" + Loc.S("применяются при сборке программы", "applied when the program is built") + "</color></size>", 17, Theme.Text).Size(48);
+            void Row(string k, string v) { var r = UI.Make("R", box.transform); r.Size(24); UI.HStack(r, 0, 6); UI.Label(r, k, 15, Theme.TextDim).Size(24, -1, 1); UI.Label(r, v, 15, Theme.Text, TextAnchor.MiddleRight, FontStyle.Bold).Size(24, 110); }
+            Row(Loc.S("Размер этой сборки", "Size of this build"), Boot.BuildMB().ToString("0") + Loc.S(" МБ", " MB")); Row(Loc.S("Запуск: первый кадр", "Start: first frame"), S(Boot.FirstFrameMs)); Row(Loc.S("Запуск: можно играть", "Start: ready to play"), S(Boot.ReadyMs)); Row(Loc.S("Пик памяти процесса", "Peak process memory"), pk.priv.ToString("0") + Loc.S(" МБ", " MB"));
+            UI.Btn(box, P("Как это работает", "How it works"), () => ShowTheory(M.Build), null, 14, 34).Size(34);
         }
 
         void FillLoad()

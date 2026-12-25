@@ -41,6 +41,15 @@ namespace Labs.Common
             }
         }
 
+        static float buildMB;
+        /// <summary>Размер сборки на диске без папки Results, МБ.</summary>
+        public static float BuildMB()
+        {
+            if (buildMB > 0) return buildMB; long s = 0; var root = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, ".."));
+            foreach (var f in new System.IO.DirectoryInfo(root).GetFiles("*", System.IO.SearchOption.AllDirectories)) if (!f.FullName.StartsWith(System.IO.Path.Combine(root, "Results")) && !f.FullName.Contains("DoNotShip")) s += f.Length;
+            return buildMB = s / 1048576f;
+        }
+
         // ---------- пиковая память процесса (Win32) ----------
         [StructLayout(LayoutKind.Sequential)]
         struct Counters { public uint cb, faults; public UIntPtr peakWs, ws, qpp, qp, qpnp, qn, pagefile, peakPagefile; }

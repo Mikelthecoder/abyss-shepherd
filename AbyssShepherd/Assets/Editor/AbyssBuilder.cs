@@ -11,7 +11,7 @@ namespace Abyss.EditorTools
     /// <summary>Unity.exe -batchmode -quit -projectPath … -executeMethod Abyss.EditorTools.AbyssBuilder.BuildCLI</summary>
     public static class AbyssBuilder
     {
-        public const string Folder = "Before";
+        public const string Folder = "After";
         const string ScenePath = "Assets/Scenes/Abyss.unity";
         [MenuItem("Abyss/Build Windows")] public static void BuildMenu() => Build();
         public static void BuildCLI() => EditorApplication.Exit(Build() ? 0 : 1);
@@ -35,6 +35,8 @@ namespace Abyss.EditorTools
             PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.enableFrameTimingStats = true; PlayerSettings.SplashScreen.show = false; PlayerSettings.allowUnsafeCode = true;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            // метод 18: из управляемых библиотек удаляется код, до которого нет обращений
+            PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Standalone, ManagedStrippingLevel.High);
             var so = new SerializedObject(AssetDatabase.LoadAssetAtPath<UnityEngine.Object>("ProjectSettings/GraphicsSettings.asset"));
             void I(string n, int v) { var p = so.FindProperty(n); if (p != null) p.intValue = v; } void B(string n, bool v) { var p = so.FindProperty(n); if (p != null) p.boolValue = v; }
             I("m_FogStripping", 1); B("m_FogKeepExp2", true); B("m_FogKeepLinear", false); B("m_FogKeepExp", false); I("m_InstancingStripping", 2); so.ApplyModifiedPropertiesWithoutUndo();
@@ -46,9 +48,11 @@ namespace Abyss.EditorTools
         {
             Prepare(); bool dev = Array.IndexOf(Environment.GetCommandLineArgs(), "-dev") >= 0;      // -dev: сборка для подключения Unity Profiler
             string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Folder + (dev ? "_dev" : ""))); Directory.CreateDirectory(dir);
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = Path.Combine(dir, "AbyssShepherd.exe"), target = BuildTarget.StandaloneWindows64, options = dev ? BuildOptions.Development : BuildOptions.None });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = Path.Combine(dir, "AbyssShepherd.exe"), target = BuildTarget.StandaloneWindows64, options = dev ? BuildOptions.Development : BuildOptions.CompressWithLz4HC });
             Debug.Log($"[AbyssBuilder] {r.summary.result}, {r.summary.totalSize / 1048576f:0} MB, errors {r.summary.totalErrors}");
             if (r.summary.result != BuildResult.Succeeded) return false;
+            // в списке графических API только Direct3D 11: библиотеки Direct3D 12 игра не загружает
+            var d12 = Path.Combine(dir, "D3D12"); if (!dev && Directory.Exists(d12)) Directory.Delete(d12, true);
             var lic = Path.Combine(dir, "Fonts_Licenses"); Directory.CreateDirectory(lic); foreach (var f in Directory.GetFiles("Assets/Fonts", "OFL_*.txt")) File.Copy(f, Path.Combine(lic, Path.GetFileName(f)), true);
             return true;
         }

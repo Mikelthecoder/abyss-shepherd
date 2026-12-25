@@ -73,6 +73,8 @@ namespace Abyss
         public static readonly string[] Groups = { P("Косяк", "Shoal"), P("Рендер", "Render"), P("Память", "Memory"), P("Логика", "Logic"), P("Загрузка", "Loading") };
         public static readonly List<Method> All = new List<Method>();
         public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex, Buffer, Loading;
+        /// <summary>Метод 18 применяется при сборке, поэтому переключателя в игре нет: показываются итоговые цифры.</summary>
+        public static Method Build;
 
         static Method Add(int group, Sys sys, string name, string off, string on, params Param[] ps)
         {
@@ -226,6 +228,12 @@ namespace Abyss
                 P("Экран загрузки появляется первым. Текстуры читает Resources.LoadAsync, звук синтезируется в Task, карта расстояний считается в Job. Остальное разбито на шаги: превышен бюджет, значит продолжение в следующем кадре.", "The loading screen appears first. Textures use Resources.LoadAsync, sound is synthesised in a Task, the distance map is computed in a job. The rest is split into steps: once the budget is spent, work continues next frame."),
                 P("Порядок шагов нужно соблюдать вручную: до конца загрузки части мира ещё не существуют.", "The order of steps must be kept by hand: parts of the world do not exist until loading ends."),
                 "T_main → max(T_steps, T_async)", "while (steps.MoveNext())\n  if (watch.ElapsedMilliseconds > budget) {\n    yield return null;      // отдать кадр движку\n    watch.Restart();\n  }");
+
+            Build = new Method { Id = 18, Group = 4, Name = P("Настройки сборки", "Build settings") };
+            Text(Build, P("Настройки по умолчанию кладут в сборку библиотеки .NET целиком, данные без сжатия и библиотеки Direct3D 12, которые игра не использует.", "Default settings ship whole .NET libraries, uncompressed data and Direct3D 12 libraries the game never uses."),
+                P("Managed Stripping Level: High удаляет код без обращений. LZ4HC сжимает данные, их распаковка быстрее чтения с диска. Лишние библиотеки графики удалены.", "Managed Stripping Level: High removes unreachable code. LZ4HC compresses data and unpacks faster than the disk reads. Unused graphics libraries are removed."),
+                P("Код, вызываемый только через отражение, тоже будет удалён: его перечисляют в link.xml. Сборка с LZ4HC идёт дольше.", "Code reached only through reflection is removed too and must be listed in link.xml. Building with LZ4HC takes longer."),
+                P("меньше файлов → меньше чтения", "fewer files → less reading"), "PlayerSettings.SetManagedStrippingLevel(\n  NamedBuildTarget.Standalone, ManagedStrippingLevel.High);\noptions.options = BuildOptions.CompressWithLz4HC;");
         }
 
         public static bool[] Get() { var r = new bool[All.Count]; for (int i = 0; i < r.Length; i++) r[i] = All[i].On; return r; }
