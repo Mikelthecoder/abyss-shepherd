@@ -1,0 +1,1 @@
+{ "name": "AbyssEditor", "references": ["Abyss","Unity.Mathematics"], "includePlatforms": ["Editor"], "autoReferenced": true }

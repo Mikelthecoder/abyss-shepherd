@@ -1,0 +1,1 @@
+{ "name": "Abyss", "rootNamespace": "", "references": ["Unity.Burst","Unity.Mathematics","Unity.Collections","UnityEngine.UI"], "allowUnsafeCode": true, "autoReferenced": true }
