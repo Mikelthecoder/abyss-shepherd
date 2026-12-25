@@ -45,6 +45,8 @@ namespace Labs.Common
         struct Counters { public uint cb, faults; public UIntPtr peakWs, ws, qpp, qp, qpnp, qn, pagefile, peakPagefile; }
         [DllImport("psapi.dll")] static extern bool GetProcessMemoryInfo(IntPtr h, out Counters c, uint size);
         [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        /// <summary>Память, выделенная процессу сейчас, МБ (вместе с видеопамятью, зарезервированной драйвером).</summary>
+        public static float PrivateMB() => Application.platform == RuntimePlatform.WindowsPlayer && GetProcessMemoryInfo(GetCurrentProcess(), out var c, (uint)Marshal.SizeOf<Counters>()) ? (ulong)c.pagefile / 1048576f : PerfStats.I.TotalUsedMB;
         /// <summary>Пик рабочего набора и пик выделенной памяти, МБ.</summary>
         public static (float ws, float priv) Peak()
         {

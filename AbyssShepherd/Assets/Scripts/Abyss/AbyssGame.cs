@@ -41,7 +41,7 @@ namespace Abyss
                 new LabTask(P("Пройти испытание", "Pass a challenge"), P("кнопка «Испытания»: достигните цели ограниченным набором методов", "the \"Challenges\" button: reach the goal with a limited set of methods")),
                 new LabTask(P("Привести косяк к источнику", "Lead the shoal to a spring"), P("удерживайте рыб в круге света, пока источник не расцветёт", "keep the fish inside the light circle until the spring blooms")),
                 new LabTask(P("Выполнить полный бенчмарк", "Run the full benchmark"), P("кнопка «Бенчмарк»: методы включаются по одному, результаты сохраняются в Results", "the \"Benchmark\" button: methods turn on one by one, results go to Results")));
-            Boot.Step("интерфейс"); Surfaces.Load(); Boot.Step("текстуры"); BuildWorld(); Boot.Step("мир");
+            Boot.Step("интерфейс"); Surfaces.LoadNow(); Boot.Step("текстуры"); BuildWorld(); Boot.Step("мир");
             Console = gameObject.AddComponent<Console>(); Console.Build(this, shell);
             shell.OnBenchmark = () => { if (!Busy) StartCoroutine(Bench.Stages(this, true)); };
             foreach (var m in M.All) { var mm = m; m.Changed = () => { ApplyMethod(mm); Console.Refresh(); }; foreach (var p in m.Ps) p.Changed = () => ParamChanged(mm); }
@@ -95,7 +95,7 @@ namespace Abyss
 
         public void ApplyAll()
         {
-            Shoal.ApplyWorkers(); Reef.ApplyBatching(); Reef.ApplyKelp(); Reef.ApplyLight(); Bubbles.Apply(); if (Shoal.Count != SafeFish) Shoal.SetCount(SafeFish); else Shoal.RebuildGos(); ApplyCull(); if (Console) Console.Refresh();
+            Surfaces.Apply(); Shoal.ApplyWorkers(); Reef.ApplyBatching(); Reef.ApplyKelp(); Reef.ApplyLight(); Bubbles.Apply(); if (Shoal.Count != SafeFish) Shoal.SetCount(SafeFish); else Shoal.RebuildGos(); ApplyCull(); if (Console) Console.Refresh();
         }
 
         void ApplyMethod(Method m)
@@ -103,6 +103,7 @@ namespace Abyss
             if (m == M.Grid && Shoal.Count != SafeFish) { Shoal.SetCount(SafeFish); if (Load.Fish.I > Load.BruteLimit && !m.On) shell.Toast(Loc.S($"Полный перебор: косяк временно ограничен до {Load.BruteLimit} рыб", $"Brute force: the shoal is capped at {Load.BruteLimit} fish for now"), Theme.Warn, 4); }
             else if (m == M.Instancing || m == M.Field) Shoal.RebuildGos();
             if (m == M.Batch) Reef.ApplyBatching();
+            if (m == M.Tex) { Surfaces.Apply(); Reef.ApplyBatching(); }
             if (m == M.Shader) Reef.ApplyKelp();
             if (m == M.Light) Reef.ApplyLight();
             if (m == M.Pool) Bubbles.Apply();
@@ -113,7 +114,7 @@ namespace Abyss
         void ParamChanged(Method m)
         {
             float t = Time.unscaledTime + 0.25f;
-            if (m == M.Jobs) Shoal.ApplyWorkers(); else if (m == M.Field) dirtyField = t; else if (m == M.Batch) dirtyDecor = t; else if (m == M.Pool) dirtyPool = t; else if (m == M.Light) Reef.ApplyLight(); else if (m == M.Shader) Reef.ApplyKelp();
+            if (m == M.Jobs) Shoal.ApplyWorkers(); else if (m == M.Field) dirtyField = t; else if (m == M.Batch) dirtyDecor = t; else if (m == M.Pool) dirtyPool = t; else if (m == M.Light) Reef.ApplyLight(); else if (m == M.Shader) Reef.ApplyKelp(); else if (m == M.Tex) Surfaces.Apply();
             ApplyCull();
         }
 
@@ -271,14 +272,19 @@ namespace Abyss
         /// <summary>A/B-тест одного метода при неизменных остальных настройках.</summary>
         public IEnumerator AB(Method m)
         {
-            if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2];
+            if (Busy) yield break; Busy = true; bool was = m.On; var r = new PerfSample[2]; var c = new float[2]; bool mem = m == M.Tex; var mb = new float[2];
             for (int k = 0; k < 2; k++)
             {
-                m.Set(k == 1); yield return new WaitForSecondsRealtime(0.6f); PerfStats.I.BeginSample("ab"); Cost.BeginSample(); yield return new WaitForSecondsRealtime(1.3f); r[k] = PerfStats.I.EndSample(); c[k] = Cost.EndSample()[(int)m.Sys];
+                m.Set(k == 1); yield return new WaitForSecondsRealtime(0.6f); PerfStats.I.BeginSample("ab"); Cost.BeginSample(); yield return new WaitForSecondsRealtime(1.3f); r[k] = PerfStats.I.EndSample(); c[k] = Cost.EndSample()[(int)m.Sys]; mb[k] = Boot.PrivateMB();
             }
             m.Set(was); Busy = false; float g = (r[0].avgMs - r[1].avgMs) / Mathf.Max(0.01f, r[0].avgMs) * 100;
             string col = Theme.Hex(g > 2 ? Theme.Good : g < -2 ? Theme.Bad : Theme.Warn);
             m.LastAB = Loc.S($"выкл {r[0].avgMs:0.0} мс → вкл {r[1].avgMs:0.0} мс  <color=#{col}><b>{(g >= 0 ? "−" : "+")}{Mathf.Abs(g):0}%</b></color>", $"off {r[0].avgMs:0.0} ms → on {r[1].avgMs:0.0} ms  <color=#{col}><b>{(g >= 0 ? "−" : "+")}{Mathf.Abs(g):0}%</b></color>");
+            if (mem)
+            {
+                float d = (1 - mb[1] / Mathf.Max(1, mb[0])) * 100; string mc = Theme.Hex(d > 2 ? Theme.Good : Theme.Warn);
+                m.LastAB = Loc.S($"память процесса: выкл {mb[0]:0} МБ → вкл {mb[1]:0} МБ  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>", $"process memory: off {mb[0]:0} MB → on {mb[1]:0} MB  <color=#{mc}><b>{(d >= 0 ? "−" : "+")}{Mathf.Abs(d):0}%</b></color>");
+            }
             Console.Refresh(); shell.Complete(4); Sfx.Play("success", 0.5f);
         }
     }

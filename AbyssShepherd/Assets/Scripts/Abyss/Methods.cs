@@ -72,7 +72,7 @@ namespace Abyss
 
         public static readonly string[] Groups = { P("Косяк", "Shoal"), P("Рендер", "Render"), P("Память", "Memory"), P("Логика", "Logic") };
         public static readonly List<Method> All = new List<Method>();
-        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor;
+        public static Method Grid, Jobs, Slice, Field, Instancing, Lod, Cull, Batch, Shader, Light, Pool, NoAlloc, Flow, Governor, Tex;
 
         static Method Add(int group, Sys sys, string name, string off, string on, params Param[] ps)
         {
@@ -201,6 +201,14 @@ namespace Abyss
                 P("Регулятор сравнивает время кадра с целью и плавно меняет общий коэффициент качества от 0,25 до 1.", "The governor compares frame time with the target and smoothly changes a quality factor from 0.25 to 1."),
                 P("Работает только вместе с методами 3, 6, 7 и 10: он управляет их параметрами.", "It works only together with methods 3, 6, 7 and 10 because it drives their parameters."),
                 "q ← q + k·(T − t)", "float err = (targetMs - frameMs) / targetMs;\nquality = Mathf.Clamp(quality + err * 0.35f * dt, 0.25f, 1f);");
+
+            Tex = Add(2, Sys.Hud, P("Сжатие текстур", "Texture compression"),
+                P("RGBA32 и копия в оперативной памяти", "RGBA32 plus a copy in system memory"), P("блочное сжатие DXT, без лишней копии", "DXT block compression, no extra copy"),
+                Param.Choice("mip", P("Размер", "Size"), 0, P("предел размера отбрасывает верхние уровни mip: экономит память, но вблизи видно размытие", "the limit drops the top mip levels: it saves memory but close surfaces blur"), "2048", "1024", "512"));
+            Text(Tex, P("Шесть текстур 2048×2048 без сжатия занимают в видеопамяти 128 МБ. Флаг Read/Write хранит вторую копию в оперативной памяти, хотя код пиксели не читает.", "Six uncompressed 2048×2048 textures take 128 MB of video memory. The Read/Write flag keeps a second copy in system memory although no code reads the pixels."),
+                P("Цвет хранится в DXT1 (4 бита на пиксель), карты нормалей в DXT5 (8 бит). Видеокарта читает блоки 4×4 без распаковки. Read/Write выключен.", "Colour is stored as DXT1 (4 bits per pixel), normal maps as DXT5 (8 bits). The GPU reads 4×4 blocks without unpacking. Read/Write is off."),
+                P("Сжатие с потерями: на плавных градиентах возможны ступени. Из кода прочитать пиксели уже нельзя.", "Compression is lossy: smooth gradients may show steps. Pixels can no longer be read from code."),
+                "32 бит → 4…8 бит на пиксель", "importer.textureCompression = TextureImporterCompression.Compressed;\nimporter.isReadable = false;\nQualitySettings.globalTextureMipmapLimit = limit;   // 0, 1, 2");
         }
 
         public static bool[] Get() { var r = new bool[All.Count]; for (int i = 0; i < r.Length; i++) r[i] = All[i].On; return r; }
