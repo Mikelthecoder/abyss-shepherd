@@ -19,13 +19,15 @@
 
 Релизные сборки, 1500 рыб, один маршрут, 5 проходов и 7 запусков. Мусор измерен на сборках для разработчиков, 3 прохода.
 
+[Видеозащита](https://disk.yandex.ru/i/AYwxSxcMXweXxw) · [Пояснительная записка](Пояснительная_записка_Маказа_231-337.pdf) · [Презентация](Презентация_Маказа_231-337.pptx) · [Сборки](https://github.com/Mikelthecoder/abyss-shepherd/releases)
+
 ## Состав
 
 | Папка или файл | Содержание |
 |---|---|
 | `AbyssShepherd` | проект Unity 6000.2.10f1 |
-| `Builds/Before`, `Builds/After` | сборки до и после оптимизации (в архиве, не в Git) |
-| `Data` | результаты измерений; `*_dev` содержит запись Unity Profiler (`.raw`) и снимок Memory Profiler (`.snap`), они тоже только в архиве |
+| `Builds/Before`, `Builds/After` | сборки до и после оптимизации: [Releases](https://github.com/Mikelthecoder/abyss-shepherd/releases), `AbyssShepherd_Before.zip` и `AbyssShepherd_After.zip` |
+| `Data` | результаты измерений; `*_dev` содержит запись Unity Profiler (`.raw`) и снимок Memory Profiler (`.snap`), они тоже в Releases, `Profiling_raw_snap.zip` |
 | `Report` | скрипты записки, графиков и презентации |
 | `Tools` | подготовка текстур и архива для сдачи |
 

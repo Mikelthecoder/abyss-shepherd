@@ -33,15 +33,19 @@ class Doc:
         sec.page_width = Mm(210); sec.page_height = Mm(297); sec.left_margin = Mm(30); sec.right_margin = Mm(10); sec.top_margin = Mm(20); sec.bottom_margin = Mm(20); sec.footer_distance = Mm(10); sec.header_distance = Mm(10)
     def runs(s, p, text, size=14, bold=False, italic=False):
         text = re.sub(r"(\d) (мс|FPS|МБ|КБ|млн|м|с|%|раз|раза|рыб|рыбах)(?![а-яёa-z])", "\\1\u00a0\\2", text)
-        for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`|==[^=]+==)", text):
+        for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`|==[^=]+==|<https?://[^>]+>)", text):
             if not part: continue
             r = None
+            if part.startswith("<http"): s.link(p, part[1:-1], size); continue
             if part.startswith("**"): r = p.add_run(part[2:-2]); r.bold = True
             elif part.startswith("`"): r = p.add_run(part[1:-1]); r.font.name = MONO; r.font.size = Pt(size - 2); r._element.rPr.rFonts.set(qn("w:cs"), MONO); continue
             elif part.startswith("=="): r = p.add_run(part[2:-2]); r.font.highlight_color = WD_COLOR_INDEX.YELLOW
             else: r = p.add_run(part)
             r.font.size = Pt(size); r.bold = bold or r.bold; r.italic = italic
         return p
+    def link(s, p, url, size):
+        h = OxmlElement("w:hyperlink"); h.set(qn("r:id"), s.d.part.relate_to(url, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", is_external=True))
+        r = p.add_run(url); r.font.size = Pt(size); r.font.underline = True; r.font.color.rgb = RGBColor(0x05, 0x63, 0xC1); h.append(r._element); p._p.append(h)
     def p(s, text, size=14, align=AL.JUSTIFY, indent=12.5, sp=1.5, before=0, after=0, bold=False, italic=False, left=0):
         p = s.d.add_paragraph(); f = p.paragraph_format; f.first_line_indent = Mm(indent); f.left_indent = Mm(left); f.line_spacing = sp; f.space_before = Pt(before); f.space_after = Pt(after); p.alignment = align
         return s.runs(p, text, size, bold, italic)
