@@ -281,4 +281,6 @@ AbyssShepherd.exe -bench startup -tag _all   # один запуск, строк
 AbyssShepherd.exe -bench stages -tag _1      # также: ablation, scale, sweep
 AbyssShepherd.exe -bench capture -tag _after # запись Profiler и снимок памяти
 AbyssShepherd.exe -bench uitest              # проверка интерфейса""", "Запуск измерений и проверки интерфейса")
+p("**Видеозащита (около 5 минут):** <https://disk.yandex.ru/i/AYwxSxcMXweXxw>", 14, AL.LEFT, 0, 1.15, 14, 6)
+p("**Материалы проекта (репозиторий, сборки, данные профилирования):** <https://github.com/Mikelthecoder/abyss-shepherd> (сборки «до» и «после» и записи профилировщика находятся в разделе Releases)", 14, AL.LEFT, 0, 1.15)
 out = os.path.join(HERE, "..", "Пояснительная_записка_Маказа_231-337.docx"); D.d.save(out); print("saved", D.fig, D.tab, D.lst)
